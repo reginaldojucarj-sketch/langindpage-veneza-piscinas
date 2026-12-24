@@ -1,6 +1,127 @@
 (function () {
   'use strict';
 
+  if (window.location.origin === 'https://equipamentos.venezapiscinas.com.br') {
+    const preferenceKey = 'veneza-whatsapp-measurement';
+    const adsId = 'AW-18606466471';
+    const analyticsId = 'G-FF129KT040';
+    let storedChoice = readChoice();
+    let choice = storedChoice;
+    let tagLoaded = false;
+
+    const settings = document.createElement('details');
+    settings.className = 'measurement-settings';
+    const summary = document.createElement('summary');
+    summary.textContent = 'Preferências de medição';
+    const description = document.createElement('p');
+    description.textContent = 'Permita que o Google Analytics e o Google Ads meçam cliques para abrir o WhatsApp.';
+    const preference = document.createElement('button');
+    preference.type = 'button';
+    settings.append(summary, description, preference);
+    document.querySelector('footer')?.append(settings);
+
+    function readChoice() {
+      try {
+        return localStorage.getItem(preferenceKey);
+      } catch {
+        // An unavailable storage does not override the current page choice.
+        return undefined;
+      }
+    }
+
+    function consentState(value) {
+      return {
+        analytics_storage: value,
+        ad_storage: value,
+        ad_user_data: value,
+        ad_personalization: 'denied'
+      };
+    }
+
+    function updateMeasurement() {
+      const enabled = choice === 'allowed';
+      preference.textContent = enabled ? 'Desativar medição' : 'Permitir medição';
+      if (!enabled && !tagLoaded) return;
+      if (!tagLoaded) {
+        window.dataLayer = window.dataLayer || [];
+        window.gtag = window.gtag || function () { window.dataLayer.push(arguments); };
+        window.gtag('consent', 'default', consentState('denied'));
+      }
+      window.gtag('consent', 'update', consentState(enabled ? 'granted' : 'denied'));
+      if (tagLoaded) return;
+
+      tagLoaded = true;
+      window.gtag('js', new Date());
+      window.gtag('config', adsId, { allow_ad_personalization_signals: false });
+      window.gtag('config', analyticsId, { send_page_view: false, allow_google_signals: false, allow_ad_personalization_signals: false });
+      const tag = document.createElement('script');
+      tag.async = true;
+      tag.src = 'https://www.googletagmanager.com/gtag/js?id=' + adsId;
+      document.head.append(tag);
+    }
+
+    function syncChoice() {
+      const value = readChoice();
+      if (value === undefined || value === storedChoice) return;
+      storedChoice = value;
+      choice = value;
+      updateMeasurement();
+    }
+
+    preference.addEventListener('click', function () {
+      syncChoice();
+      choice = choice === 'allowed' ? 'denied' : 'allowed';
+      try {
+        localStorage.setItem(preferenceKey, choice);
+        storedChoice = choice;
+      } catch {
+        // Keep the choice on this page when it cannot be written to storage.
+      }
+      updateMeasurement();
+    });
+    window.addEventListener('storage', function (event) {
+      if (event.key === preferenceKey || event.key === null) syncChoice();
+    });
+    window.addEventListener('pageshow', function (event) {
+      if (event.persisted) syncChoice();
+    });
+    updateMeasurement();
+
+    function handleWhatsAppClick(event) {
+      if (event.defaultPrevented || !(event.target instanceof Element)) return;
+      const middleClick = event.type === 'auxclick';
+      if (middleClick ? event.button !== 1 : event.button !== 0) return;
+      const link = event.target.closest('a[href^="https://wa.me/"], a[href^="https://api.whatsapp.com/"]');
+      if (!link) return;
+      syncChoice();
+      if (choice !== 'allowed') return;
+
+      const conversion = { send_to: adsId + '/yYLVCKKp7cgdEKfLoKhF' };
+      if (!middleClick && (!link.target || link.target === '_self')
+          && !event.ctrlKey && !event.metaKey && !event.shiftKey && !event.altKey) {
+        event.preventDefault();
+        let navigated = false;
+        const finish = function () {
+          if (navigated) return;
+          navigated = true;
+          window.location.assign(link.href);
+        };
+        window.setTimeout(finish, 500);
+        conversion.event_callback = finish;
+        conversion.event_timeout = 500;
+      }
+      window.gtag('event', 'whatsapp_click', {
+        send_to: analyticsId,
+        page_location: window.location.origin + window.location.pathname,
+        page_referrer: ''
+      });
+      window.gtag('event', 'conversion', conversion);
+    }
+
+    document.addEventListener('click', handleWhatsAppClick);
+    document.addEventListener('auxclick', handleWhatsAppClick);
+  }
+
   const siteHeader = document.querySelector('.site-header');
   const productNavigation = siteHeader ? siteHeader.querySelector('.main-nav') : null;
   const productMenuToggle = siteHeader ? siteHeader.querySelector('.compact-products-toggle') : null;
