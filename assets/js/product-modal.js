@@ -88,7 +88,7 @@
     let previousFocus = null;
 
     function whatsappUrl(message) {
-      return 'https://wa.me/5581982983545?text=' + encodeURIComponent(message);
+      return 'https://wa.me/5581984553545?text=' + encodeURIComponent(message);
     }
 
     function playModalVideo() {

@@ -1577,6 +1577,34 @@ h1 span {
   pointer-events: none
 }
 
+.measurement-settings {
+  width: min(32rem, calc(100% - 32px));
+  margin-inline: auto;
+  padding: 12px 0 calc(96px + env(safe-area-inset-bottom));
+}
+
+.measurement-settings summary,
+.measurement-settings button {
+  min-height: 44px;
+  scroll-margin-block: 90px 96px;
+  cursor: pointer;
+}
+
+.measurement-settings summary {
+  padding-block: 10px;
+  font-weight: 700;
+}
+
+.measurement-settings button {
+  margin-top: 12px;
+  padding: 6px 12px;
+  border: 1px solid currentColor;
+  border-radius: 8px;
+  color: #fff;
+  background: var(--blue-dark);
+  font: inherit;
+}
+
 .footer-grid {
   position: relative;
   display: grid;

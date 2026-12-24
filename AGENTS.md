@@ -91,7 +91,7 @@ O histórico do projeto usa um Gitflow leve, com `main` representando o estado p
 
 ## Conversão e contatos
 
-O telefone comercial atual é `+55 81 98298-3545`, usado como `5581982983545` nas URLs `wa.me`. Ele aparece em vários links de `index.html`, em `posts.html` e na função `whatsappUrl()` de `assets/js/product-modal.js`. Uma troca de número exige busca global.
+O telefone comercial atual é `+55 81 98455-3545`, usado como `5581984553545` nas URLs `wa.me`. Ele aparece em vários links de `index.html`, em `posts.html` e na função `whatsappUrl()` de `assets/js/product-modal.js`. Uma troca de número exige busca global.
 
 Mensagens do WhatsApp são específicas ao contexto. Preserve a intenção do CTA ao editá-las e use `encodeURIComponent` quando a URL for construída no JavaScript. Links externos abertos em nova aba devem manter `rel="noopener"` ou `rel="noopener noreferrer"`.
 
