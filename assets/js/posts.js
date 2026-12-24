@@ -6,6 +6,9 @@
     : [];
   const legacyBase = 'https://pena.venezapiscinas.com.br/';
   const siteHosts = new Set(['pena.venezapiscinas.com.br', 'venezapiscinas.com.br', 'www.venezapiscinas.com.br']);
+  const previousContactNumber = '5581982983545';
+  const contactNumber = '5581984553545';
+  const contactUrl = 'https://wa.me/' + contactNumber;
   const grid = document.getElementById('post-grid');
   const search = document.getElementById('search');
   const category = document.getElementById('category');
@@ -16,7 +19,12 @@
   const cover = document.getElementById('reader-cover');
   const textParser = new DOMParser();
 
-  const plainText = (html) => textParser.parseFromString(html || '', 'text/html').body.textContent.replace(/\s+/g, ' ').trim();
+  function currentContactText(text) {
+    return text.replace(/\(81\)\s*9\.?8298-3545(?!\d)/g, '(81) 98455-3545')
+      .replace(/(^|[\s(])https:\/\/bit\.ly\/2YnkrPK(?=$|[\s)])/g, (_, prefix) => prefix + contactUrl);
+  }
+
+  const plainText = (html) => currentContactText(textParser.parseFromString(html || '', 'text/html').body.textContent).replace(/\s+/g, ' ').trim();
   const normalize = (value) => String(value || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
   const dateLabel = (value) => {
     if (!value) return '';
@@ -32,6 +40,26 @@
       return url.href;
     } catch { return null; }
   };
+  function articleLink(value) {
+    const href = safeURL(value);
+    if (!href) return null;
+    if (href === 'https://bit.ly/2YnkrPK') return contactUrl;
+    const url = new URL(href);
+    if (url.protocol !== 'https:' || url.port) return href;
+    if (url.hostname === 'wa.me' && url.pathname === '/' + previousContactNumber) {
+      url.pathname = '/' + contactNumber;
+      return url.href;
+    }
+    if (url.hostname === 'api.whatsapp.com' && url.pathname === '/message/UJA5JLVAYMNIJ1') {
+      return contactUrl + '?text=Ol%C3%A1%2C%20Veneza%20Piscinas%21';
+    }
+    if (url.hostname === 'api.whatsapp.com' && url.pathname === '/send'
+      && url.searchParams.getAll('phone').length === 1 && url.searchParams.get('phone') === previousContactNumber) {
+      url.searchParams.set('phone', contactNumber);
+      return url.href;
+    }
+    return href;
+  }
   const summary = (post) => plainText(post.description || post.snippet || post.html).slice(0, 185);
   const categoryNames = (post) => [...new Set([post.category, ...(post.categories || '').split(',')].map((name) => name && name.trim()).filter(Boolean))];
   const indexed = posts.map((post) => ({
@@ -119,7 +147,7 @@
   const blockedTags = new Set(['script','style','form','input','button','object','embed','link','meta','svg','math','textarea','select']);
 
   function cleanNode(node) {
-    if (node.nodeType === Node.TEXT_NODE) return document.createTextNode(node.textContent);
+    if (node.nodeType === Node.TEXT_NODE) return document.createTextNode(currentContactText(node.textContent));
     const result = document.createDocumentFragment();
     if (node.nodeType !== Node.ELEMENT_NODE) return result;
     const tag = node.tagName.toLowerCase();
@@ -162,7 +190,7 @@
 
     const element = tag === 'a' ? document.createElement('a') : allowedTags.has(tag) ? document.createElement(tag) : result;
     if (tag === 'a') {
-      const url = safeURL(node.getAttribute('href'));
+      const url = articleLink(node.getAttribute('href'));
       if (url) {
         element.href = url;
         element.target = '_blank';

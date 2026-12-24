@@ -1,13 +1,16 @@
 (function () {
   'use strict';
 
-  let reportWhatsAppClick = function (navigate) { if (navigate) navigate(); };
-
   if (window.location.origin === 'https://equipamentos.venezapiscinas.com.br') {
     const preferenceKey = 'veneza-whatsapp-measurement';
-    let measurementEnabled = false;
+    const adsId = 'AW-18606466471';
+    const analyticsId = 'G-FF129KT040';
+    let storedChoice = readChoice();
+    let choice = storedChoice;
     let tagLoaded = false;
+
     const settings = document.createElement('details');
+    settings.className = 'measurement-settings';
     const summary = document.createElement('summary');
     summary.textContent = 'Preferências de medição';
     const description = document.createElement('p');
@@ -15,127 +18,109 @@
     const preference = document.createElement('button');
     preference.type = 'button';
     settings.append(summary, description, preference);
-    const footer = document.querySelector('footer');
-    if (footer) footer.append(settings);
+    document.querySelector('footer')?.append(settings);
 
-    try {
-      measurementEnabled = localStorage.getItem(preferenceKey) === 'allowed';
-    } catch {
-      // The preference can still apply to this page when storage is unavailable.
+    function readChoice() {
+      try {
+        return localStorage.getItem(preferenceKey);
+      } catch {
+        // An unavailable storage does not override the current page choice.
+        return undefined;
+      }
+    }
+
+    function consentState(value) {
+      return {
+        analytics_storage: value,
+        ad_storage: value,
+        ad_user_data: value,
+        ad_personalization: 'denied'
+      };
     }
 
     function updateMeasurement() {
-      preference.textContent = measurementEnabled ? 'Desativar medição' : 'Permitir medição';
-      if (measurementEnabled && !tagLoaded) {
-        tagLoaded = true;
+      const enabled = choice === 'allowed';
+      preference.textContent = enabled ? 'Desativar medição' : 'Permitir medição';
+      if (!enabled && !tagLoaded) return;
+      if (!tagLoaded) {
         window.dataLayer = window.dataLayer || [];
         window.gtag = window.gtag || function () { window.dataLayer.push(arguments); };
-        window.gtag('consent', 'default', {
-          analytics_storage: 'denied',
-          ad_storage: 'denied',
-          ad_user_data: 'denied',
-          ad_personalization: 'denied'
-        });
-        window.gtag('js', new Date());
-        window.gtag('config', 'AW-882259007', { allow_ad_personalization_signals: false });
-        window.gtag('config', 'G-FF129KT040', { send_page_view: false, allow_google_signals: false, allow_ad_personalization_signals: false });
-        const tag = document.createElement('script');
-        tag.async = true;
-        tag.src = 'https://www.googletagmanager.com/gtag/js?id=AW-882259007';
-        document.head.append(tag);
+        window.gtag('consent', 'default', consentState('denied'));
       }
-      if (tagLoaded) window.gtag('consent', 'update', {
-        analytics_storage: measurementEnabled ? 'granted' : 'denied',
-        ad_storage: measurementEnabled ? 'granted' : 'denied',
-        ad_user_data: measurementEnabled ? 'granted' : 'denied',
-        ad_personalization: 'denied'
-      });
+      window.gtag('consent', 'update', consentState(enabled ? 'granted' : 'denied'));
+      if (tagLoaded) return;
+
+      tagLoaded = true;
+      window.gtag('js', new Date());
+      window.gtag('config', adsId, { allow_ad_personalization_signals: false });
+      window.gtag('config', analyticsId, { send_page_view: false, allow_google_signals: false, allow_ad_personalization_signals: false });
+      const tag = document.createElement('script');
+      tag.async = true;
+      tag.src = 'https://www.googletagmanager.com/gtag/js?id=' + adsId;
+      document.head.append(tag);
+    }
+
+    function syncChoice() {
+      const value = readChoice();
+      if (value === undefined || value === storedChoice) return;
+      storedChoice = value;
+      choice = value;
+      updateMeasurement();
     }
 
     preference.addEventListener('click', function () {
-      measurementEnabled = !measurementEnabled;
+      syncChoice();
+      choice = choice === 'allowed' ? 'denied' : 'allowed';
       try {
-        localStorage.setItem(preferenceKey, measurementEnabled ? 'allowed' : 'denied');
+        localStorage.setItem(preferenceKey, choice);
+        storedChoice = choice;
       } catch {
-        // Keep the choice in memory for this page.
+        // Keep the choice on this page when it cannot be written to storage.
       }
       updateMeasurement();
     });
+    window.addEventListener('storage', function (event) {
+      if (event.key === preferenceKey || event.key === null) syncChoice();
+    });
+    window.addEventListener('pageshow', function (event) {
+      if (event.persisted) syncChoice();
+    });
     updateMeasurement();
 
-    reportWhatsAppClick = function (navigate) {
-      if (!measurementEnabled) {
-        if (navigate) navigate();
-        return;
-      }
-      const parameters = { send_to: 'AW-882259007/c_ykCLiYrbwdEL_o2KQD' };
-      if (navigate) {
+    function handleWhatsAppClick(event) {
+      if (event.defaultPrevented || !(event.target instanceof Element)) return;
+      const middleClick = event.type === 'auxclick';
+      if (middleClick ? event.button !== 1 : event.button !== 0) return;
+      const link = event.target.closest('a[href^="https://wa.me/"], a[href^="https://api.whatsapp.com/"]');
+      if (!link) return;
+      syncChoice();
+      if (choice !== 'allowed') return;
+
+      const conversion = { send_to: adsId + '/yYLVCKKp7cgdEKfLoKhF' };
+      if (!middleClick && (!link.target || link.target === '_self')
+          && !event.ctrlKey && !event.metaKey && !event.shiftKey && !event.altKey) {
+        event.preventDefault();
         let navigated = false;
         const finish = function () {
           if (navigated) return;
           navigated = true;
-          navigate();
+          window.location.assign(link.href);
         };
         window.setTimeout(finish, 500);
-        parameters.event_callback = finish;
-        parameters.event_timeout = 500;
+        conversion.event_callback = finish;
+        conversion.event_timeout = 500;
       }
       window.gtag('event', 'whatsapp_click', {
-        send_to: 'G-FF129KT040',
+        send_to: analyticsId,
         page_location: window.location.origin + window.location.pathname,
-        page_referrer: '',
-        event_callback: parameters.event_callback,
-        event_timeout: parameters.event_timeout
+        page_referrer: ''
       });
-      window.gtag('event', 'conversion', parameters);
-    };
+      window.gtag('event', 'conversion', conversion);
+    }
 
-    document.addEventListener('click', function (event) {
-      if (event.defaultPrevented || !(event.target instanceof Element)) return;
-      const link = event.target.closest('a[href^="https://wa.me/"], a[href^="https://api.whatsapp.com/"]');
-      if (!link) return;
-      if (measurementEnabled && (!link.target || link.target === '_self') &&
-          !event.ctrlKey && !event.metaKey && !event.shiftKey && !event.altKey) {
-        event.preventDefault();
-        reportWhatsAppClick(function () { window.location.assign(link.href); });
-      } else {
-        reportWhatsAppClick();
-      }
-    });
+    document.addEventListener('click', handleWhatsAppClick);
+    document.addEventListener('auxclick', handleWhatsAppClick);
   }
-  document.documentElement.classList.add('has-js');
-  document.documentElement.classList.add('has-js');
-
-  document.querySelectorAll('.solution-dialog, .product-spec-dialog').forEach(function (dialog) {
-    let pressedOutside = false;
-    function onBackdrop(event) {
-      if (event.target !== dialog) return false;
-      const bounds = dialog.getBoundingClientRect();
-      return event.clientX < bounds.left || event.clientX > bounds.right ||
-        event.clientY < bounds.top || event.clientY > bounds.bottom;
-    }
-    dialog.addEventListener('pointerdown', function (event) { pressedOutside = onBackdrop(event); });
-    dialog.addEventListener('click', function (event) {
-      if (pressedOutside && onBackdrop(event)) dialog.close();
-      pressedOutside = false;
-    });
-  });
-  document.documentElement.classList.add('has-js');
-
-  document.querySelectorAll('.solution-dialog, .product-spec-dialog').forEach(function (dialog) {
-    let pressedOutside = false;
-    function onBackdrop(event) {
-      if (event.target !== dialog) return false;
-      const bounds = dialog.getBoundingClientRect();
-      return event.clientX < bounds.left || event.clientX > bounds.right ||
-        event.clientY < bounds.top || event.clientY > bounds.bottom;
-    }
-    dialog.addEventListener('pointerdown', function (event) { pressedOutside = onBackdrop(event); });
-    dialog.addEventListener('click', function (event) {
-      if (pressedOutside && onBackdrop(event)) dialog.close();
-      pressedOutside = false;
-    });
-  });
 
   const siteHeader = document.querySelector('.site-header');
   const productNavigation = siteHeader ? siteHeader.querySelector('.main-nav') : null;

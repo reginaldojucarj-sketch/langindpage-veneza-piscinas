@@ -101,7 +101,24 @@ test('local commercial intent is visible without changing product interaction ke
   assert.ok(home.includes('<h3>Filtros e bombas para piscinas</h3>'));
   assert.ok(home.includes('Atendimento em Recife e região metropolitana'));
   assert.ok(home.includes('data-modal-trigger="filtracao"'));
-  assert.ok(home.includes('https://wa.me/5581982983545'));
+  assert.ok(home.includes('https://wa.me/5581984553545'));
+});
+
+test('WhatsApp contacts and the Google Ads destination match the current commercial accounts', () => {
+  for (const page of [home, read('posts.html'), read('assets/js/product-modal.js')]) {
+    assert.match(page, /https:\/\/wa\.me\/5581984553545/);
+    assert.doesNotMatch(page, /5581982983545|98298-3545/);
+  }
+  const ui = read('assets/js/site-ui.js');
+  assert.match(ui, /const adsId = 'AW-18606466471'/);
+  assert.match(ui, /send_to: adsId \+ '\/yYLVCKKp7cgdEKfLoKhF'/);
+  assert.doesNotMatch(ui, /AW-882259007/);
+  const csp = read('.htaccess').match(/Header always set Content-Security-Policy "([^"]+)"/)[1];
+  for (const directive of ['script-src', 'img-src', 'frame-src', 'connect-src']) {
+    const sources = csp.split('; ').find((entry) => entry.startsWith(directive + ' '));
+    assert.ok(sources.includes('https://www.googletagmanager.com'), directive);
+    if (directive !== 'frame-src') assert.ok(sources.includes('https://www.googleadservices.com'), directive);
+  }
 });
 
 test('migration redirects only landing hosts and preserves equivalent paths', () => {
